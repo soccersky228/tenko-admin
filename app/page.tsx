@@ -26,6 +26,21 @@ export default function AdminPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [showPw, setShowPw] = useState(false);
+  const [newPw, setNewPw] = useState('');
+  const [newPw2, setNewPw2] = useState('');
+  const [pwMsg, setPwMsg] = useState('');
+
+  async function changePassword() {
+    setPwMsg('');
+    if (newPw.length < 8) { setPwMsg('パスワードは8文字以上にしてください'); return; }
+    if (newPw !== newPw2) { setPwMsg('確認用パスワードが一致しません'); return; }
+    try {
+      await api('/api/password', { method: 'POST', body: JSON.stringify({ password: newPw }) });
+      setNewPw(''); setNewPw2(''); setShowPw(false);
+      setPwMsg('パスワードを変更しました。次回から新しいパスワードでログインしてください。');
+    } catch (e: any) { setPwMsg(e.message); }
+  }
 
   const load = useCallback(async () => {
     setError('');
@@ -83,8 +98,23 @@ export default function AdminPage() {
     <main className="shell">
       <div className="top">
         <div className="brand">現場点呼 管理者用</div>
-        <button className="btn ghost" onClick={logout}>ログアウト</button>
+        <span style={{ display: 'flex', gap: 8 }}>
+          <button className="btn ghost" onClick={() => { setShowPw(!showPw); setPwMsg(''); }}>パスワード変更</button>
+          <button className="btn ghost" onClick={logout}>ログアウト</button>
+        </span>
       </div>
+      {pwMsg && <div className="panel">{pwMsg}</div>}
+      {showPw && (
+        <section className="panel">
+          <h2 style={{ margin: '0 0 8px' }}>パスワード変更</h2>
+          <label className="label">新しいパスワード（8文字以上）</label>
+          <input className="field" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
+          <label className="label">確認用</label>
+          <input className="field" type="password" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" />
+          <div style={{ height: 12 }} />
+          <button className="btn" onClick={changePassword}>変更する</button>
+        </section>
+      )}
       {error && <div className="error">{error}</div>}
       <div className="tabs">
         {([['board', '点呼ボード'], ['missing', '未報告一覧'], ['history', '履歴'], ['manage', '管理']] as const).map(([k, label]) => (
