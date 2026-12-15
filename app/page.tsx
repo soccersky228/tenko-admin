@@ -30,17 +30,64 @@ export default function AdminPage() {
   const [newPw, setNewPw] = useState('');
   const [newPw2, setNewPw2] = useState('');
   const [pwMsg, setPwMsg] = useState('');
+  const [mustChange, setMustChange] = useState<boolean | null>(null); // null=確認中
+  const [myEmail, setMyEmail] = useState('');
+  const [nonce, setNonce] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [pwBusy, setPwBusy] = useState(false);
+
+  async function sendCode() {
+    setPwMsg(''); setPwBusy(true);
+    try {
+      const d = await api('/api/password/reauth', { method: 'POST' });
+      setCodeSent(true);
+      setPwMsg(`認証コードを ${d.email ?? myEmail} へ送りました。メールを確認してコードを入力してください。`);
+    } catch (e: any) { setPwMsg(e.message); }
+    setPwBusy(false);
+  }
 
   async function changePassword() {
     setPwMsg('');
     if (newPw.length < 8) { setPwMsg('パスワードは8文字以上にしてください'); return; }
     if (newPw !== newPw2) { setPwMsg('確認用パスワードが一致しません'); return; }
+    if (!mustChange && !nonce.trim()) { setPwMsg('メールで届いた認証コードを入力してください。まだの場合は「認証コードをメールで送る」を押してください'); return; }
+    setPwBusy(true);
     try {
-      await api('/api/password', { method: 'POST', body: JSON.stringify({ password: newPw }) });
-      setNewPw(''); setNewPw2(''); setShowPw(false);
-      setPwMsg('パスワードを変更しました。次回から新しいパスワードでログインしてください。');
+      await api('/api/password', { method: 'POST', body: JSON.stringify({ password: newPw, nonce: nonce.trim() || undefined }) });
+      setNewPw(''); setNewPw2(''); setNonce(''); setCodeSent(false); setShowPw(false);
+      if (mustChange) {
+        setMustChange(false);
+        setPwMsg('パスワードを変更しました。管理画面を使えるようになりました。');
+        load();
+      } else {
+        setPwMsg('パスワードを変更しました。次回から新しいパスワードでログインしてください。');
+      }
     } catch (e: any) { setPwMsg(e.message); }
+    setPwBusy(false);
   }
+
+  const passwordPanel = (forced: boolean) => (
+    <section className="panel">
+      <h2 style={{ margin: '0 0 8px' }}>{forced ? '初回ログイン：パスワードの変更' : 'パスワード変更'}</h2>
+      {forced
+        ? <p className="muted">仮パスワードのままでは管理画面を使えません。自分用のパスワード（8文字以上）を設定してください。</p>
+        : <p className="muted">本人確認のため、登録メール（{myEmail}）へ認証コードを送ります。</p>}
+      {!forced && (
+        <>
+          <button className="btn secondary" disabled={pwBusy} onClick={sendCode}>認証コードをメールで送る</button>
+          <div style={{ height: 12 }} />
+          <label className="label">メールで届いた認証コード</label>
+          <input className="field" inputMode="numeric" value={nonce} onChange={(e) => setNonce(e.target.value)} placeholder={codeSent ? '届いたコードを入力' : '先にコードを送信してください'} autoComplete="one-time-code" />
+        </>
+      )}
+      <label className="label">新しいパスワード（8文字以上）</label>
+      <input className="field" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
+      <label className="label">確認用</label>
+      <input className="field" type="password" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" />
+      <div style={{ height: 12 }} />
+      <button className="btn" disabled={pwBusy} onClick={changePassword}>{pwBusy ? '処理中…' : '変更する'}</button>
+    </section>
+  );
 
   const load = useCallback(async () => {
     setError('');
@@ -50,12 +97,18 @@ export default function AdminPage() {
     } catch (e: any) { setError(e.message); }
     setLoading(false);
   }, [date]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { // 初回パスワード変更が必要か確認
+    api('/api/me')
+      .then((d) => { setMyEmail(d.email ?? ''); setMustChange(!!d.must_change_password); })
+      .catch(() => setMustChange(false));
+  }, []);
+  useEffect(() => { if (mustChange === false) load(); }, [load, mustChange]);
   useEffect(() => { // 30秒ごとに自動更新（今日表示のとき）
+    if (mustChange !== false) return;
     if (date !== tokyoToday()) return;
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
-  }, [load, date]);
+  }, [load, date, mustChange]);
   useEffect(() => {
     if (tab !== 'history') return;
     api(`/api/reports?date=${date}${historySite ? `&site_id=${historySite}` : ''}`)
@@ -94,6 +147,27 @@ export default function AdminPage() {
 
   async function logout() { await api('/api/logout', { method: 'POST' }); window.location.href = '/login'; }
 
+  if (mustChange === null) {
+    return (
+      <main className="shell">
+        <div className="top"><div className="brand">現場点呼 管理者用</div></div>
+        <p className="muted">読み込み中…</p>
+      </main>
+    );
+  }
+  if (mustChange) {
+    return (
+      <main className="shell">
+        <div className="top">
+          <div className="brand">現場点呼 管理者用</div>
+          <button className="btn ghost" onClick={logout}>ログアウト</button>
+        </div>
+        {pwMsg && <div className="panel">{pwMsg}</div>}
+        {passwordPanel(true)}
+      </main>
+    );
+  }
+
   return (
     <main className="shell">
       <div className="top">
@@ -104,17 +178,7 @@ export default function AdminPage() {
         </span>
       </div>
       {pwMsg && <div className="panel">{pwMsg}</div>}
-      {showPw && (
-        <section className="panel">
-          <h2 style={{ margin: '0 0 8px' }}>パスワード変更</h2>
-          <label className="label">新しいパスワード（8文字以上）</label>
-          <input className="field" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
-          <label className="label">確認用</label>
-          <input className="field" type="password" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" />
-          <div style={{ height: 12 }} />
-          <button className="btn" onClick={changePassword}>変更する</button>
-        </section>
-      )}
+      {showPw && passwordPanel(false)}
       {error && <div className="error">{error}</div>}
       <div className="tabs">
         {([['board', '点呼ボード'], ['missing', '未報告一覧'], ['history', '履歴'], ['manage', '管理']] as const).map(([k, label]) => (
