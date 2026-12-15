@@ -1,7 +1,7 @@
 import './globals.css';
 import type { Metadata } from 'next';
 export const metadata: Metadata = {
-  title: '現場点呼 管理者用',
+  title: '確認くん 管理者用',
   manifest: '/manifest.webmanifest',
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {

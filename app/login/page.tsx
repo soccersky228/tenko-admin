@@ -7,7 +7,7 @@ export default function LoginPage() {
   const { url, publishable } = supabaseEnv();
   return (
     <main className="shell">
-      <div className="top"><div className="brand">現場点呼 管理者用</div></div>
+      <div className="top"><div className="brand">確認くん 管理者用</div></div>
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>ログイン</h2>
         {!url || !publishable

@@ -1,6 +1,6 @@
 {
-  "name": "現場点呼 管理者用",
-  "short_name": "現場点呼 管理者用",
+  "name": "確認くん 管理者用",
+  "short_name": "確認くん 管理者用",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f4f7fb",

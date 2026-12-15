@@ -150,7 +150,7 @@ export default function AdminPage() {
   if (mustChange === null) {
     return (
       <main className="shell">
-        <div className="top"><div className="brand">現場点呼 管理者用</div></div>
+        <div className="top"><div className="brand">確認くん 管理者用</div></div>
         <p className="muted">読み込み中…</p>
       </main>
     );
@@ -159,7 +159,7 @@ export default function AdminPage() {
     return (
       <main className="shell">
         <div className="top">
-          <div className="brand">現場点呼 管理者用</div>
+          <div className="brand">確認くん 管理者用</div>
           <button className="btn ghost" onClick={logout}>ログアウト</button>
         </div>
         {pwMsg && <div className="panel">{pwMsg}</div>}
@@ -171,7 +171,7 @@ export default function AdminPage() {
   return (
     <main className="shell">
       <div className="top">
-        <div className="brand">現場点呼 管理者用</div>
+        <div className="brand">確認くん 管理者用</div>
         <span style={{ display: 'flex', gap: 8 }}>
           <button className="btn ghost" onClick={() => { setShowPw(!showPw); setPwMsg(''); }}>パスワード変更</button>
           <button className="btn ghost" onClick={logout}>ログアウト</button>
